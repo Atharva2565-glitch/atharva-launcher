@@ -18,6 +18,12 @@ data class InstalledApp(
     val key: String get() = "$packageName/$className"
 }
 
+data class AppShortcut(
+    val id: String,
+    val label: String,
+    val component: ComponentName? = null
+)
+
 class AppRepository(private val context: Context) {
 
     private val pm: PackageManager get() = context.packageManager
@@ -90,4 +96,41 @@ class AppRepository(private val context: Context) {
         val ai = pm.getApplicationInfo(packageName, 0)
         ai.flags and ApplicationInfo.FLAG_SYSTEM != 0
     } catch (e: Exception) { false }
+
+    fun shortcutsFor(app: InstalledApp): List<AppShortcut> {
+        val out = mutableListOf<AppShortcut>()
+        try {
+            val sm = context.getSystemService(android.content.pm.ShortcutManager::class.java) ?: return out
+            // SHORTCUT_MATCH_DYNAMIC = 2 (ShortcutManager has no public constant)
+            val all = sm.getShortcuts(2)
+                ?: emptyList()
+            all.filter { it.`package` == app.packageName }.forEach { si ->
+                var comp: ComponentName? = null
+                try {
+                    val intentsField = si.javaClass.getMethod("getIntents").invoke(si) as Array<Intent>
+                    if (intentsField.isNotEmpty()) comp = intentsField[intentsField.size - 1].component
+                } catch (e: Exception) { /* fall through */ }
+                if (comp == null) {
+                    try { comp = si.intent?.component } catch (e: Exception) { /* ignore */ }
+                }
+                val label = si.shortLabel?.toString()?.takeIf { it.isNotBlank() } ?: si.id
+                out.add(AppShortcut(si.id, label, comp))
+            }
+        } catch (e: Exception) {
+            // Shortcut APIs vary/OEM-blocked — long-press menu still works.
+        }
+        return out
+    }
+
+    fun launchShortcut(shortcut: AppShortcut): Boolean {
+        val comp = shortcut.component ?: return false
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            component = comp
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) { false }
+    }
 }

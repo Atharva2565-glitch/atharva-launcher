@@ -25,7 +25,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,7 +54,9 @@ fun SettingsScreen(
     onUnhide: (InstalledApp) -> Unit,
     onResetHome: () -> Unit,
     onOpenDefaultHome: () -> Unit,
-    onOpenLockInfo: () -> Unit
+    onOpenLockInfo: () -> Unit,
+    onStartFocus: (Set<String>, Int) -> Unit = { _, _ -> },
+    onEndFocus: () -> Unit = {}
 ) {
     val accent = prefs.accent
     Surface(color = Color(0xFF0B0B12), modifier = Modifier.fillMaxSize()) {
@@ -77,8 +85,11 @@ fun SettingsScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = accent.color)
                 ) { Text("Set default", color = Color.White, fontWeight = FontWeight.Bold) }
             }
-            SettingRow("Show dock", "Bottom quick-apps bar on home") {
+            SettingRow("Show dock", "Favorites bar at the bottom of home") {
                 Toggle(prefs.showDock, accent) { v -> onUpdate { it.copy(showDock = v) } }
+            }
+            SettingRow("Smart dock suggestions", "Time-of-day picks in the dock (morning mail, evening games…)") {
+                Toggle(prefs.smartDock, accent) { v -> onUpdate { it.copy(smartDock = v) } }
             }
             SettingRow("Show clock seconds", "Live seconds in the big clock") {
                 Toggle(prefs.showClockSeconds, accent) { v -> onUpdate { it.copy(showClockSeconds = v) } }
@@ -141,6 +152,63 @@ fun SettingsScreen(
             )
 
             Spacer(Modifier.height(14.dp))
+            SectionTitle("Clock style")
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("clean", "serif").forEach { style ->
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (prefs.clockStyle == style) accent.color else Color.White.copy(alpha = 0.07f),
+                        modifier = Modifier.clickable { onUpdate { it.copy(clockStyle = style) } }
+                    ) {
+                        Text(
+                            style.replaceFirstChar { it.titlecase() },
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            SettingRow("Gradient clock", "Animated violet→pink→cyan clock text (clean style)") {
+                Toggle(prefs.gradientClock, accent) { v -> onUpdate { it.copy(gradientClock = v) } }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            SectionTitle("Icon shape")
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("rounded", "circle", "squircle", "square").forEach { shape ->
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (prefs.iconShape == shape) accent.color else Color.White.copy(alpha = 0.07f),
+                        modifier = Modifier.clickable { onUpdate { it.copy(iconShape = shape) } }
+                    ) {
+                        Text(
+                            shape.replaceFirstChar { it.titlecase() },
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            SectionTitle("Focus mode")
+            Text(
+                "Pick allowed apps + minutes. Home & drawer show ONLY those until the timer ends.",
+                color = Color(0xFFA1A1AA), fontSize = 13.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            FocusPicker(prefs, allApps, accent) { allowed, minutes -> onStartFocus(allowed, minutes) }
+            if (prefs.focusAllowed.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = onEndFocus) {
+                    Text("End focus mode now", color = Color(0xFFFCA5A5), fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
             SectionTitle("Hidden apps")
             val hiddenApps = allApps.filter { prefs.hidden.contains(it.key) }
             if (hiddenApps.isEmpty()) {
@@ -180,6 +248,57 @@ fun SettingsScreen(
                 Text("Reset to home page", color = Color.White, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun FocusPicker(
+    prefs: LauncherPrefs,
+    allApps: List<InstalledApp>,
+    accent: Accent,
+    onStart: (Set<String>, Int) -> Unit
+) {
+    var selected by remember { mutableStateOf(prefs.focusAllowed) }
+    var minutes by remember { mutableIntStateOf(25) }
+    Column {
+        Text("Allowed apps (${selected.size} picked)", color = Color.White, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        allApps.take(24).forEach { app ->
+            val on = selected.contains(app.key)
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable {
+                    selected = if (on) selected - app.key else selected + app.key
+                }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(if (on) "☑" else "☐", color = if (on) accent.color else Color(0xFF71717A), fontSize = 18.sp)
+                Spacer(Modifier.size(10.dp))
+                Text(app.label, color = Color.White, fontSize = 15.sp)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("Duration: $minutes min", color = Color.White, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(10, 25, 45, 60).forEach { m ->
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (minutes == m) accent.color else Color.White.copy(alpha = 0.07f),
+                    modifier = Modifier.clickable { minutes = m }
+                ) {
+                    Text("${m}m", color = Color.White, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = { if (selected.isNotEmpty()) onStart(selected, minutes) },
+            enabled = selected.isNotEmpty(),
+            colors = ButtonDefaults.buttonColors(containerColor = accent.color),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Start focus — $minutes min", color = Color.White, fontWeight = FontWeight.Bold)
         }
     }
 }

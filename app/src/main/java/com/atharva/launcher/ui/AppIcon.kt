@@ -41,8 +41,15 @@ fun AppIconView(
     app: InstalledApp,
     repo: com.atharva.launcher.data.AppRepository,
     size: Dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    shapeName: String = "rounded"
 ) {
+    val corner = when (shapeName) {
+        "circle" -> 999.dp
+        "squircle" -> 30.dp
+        "square" -> 8.dp
+        else -> 22.dp
+    }
     val bitmap = rememberAppBitmap(app, repo)
     Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
         if (bitmap != null) {
@@ -52,14 +59,14 @@ fun AppIconView(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(22))
+                    .clip(RoundedCornerShape(corner))
                     .background(Color.Transparent)
             )
         } else {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(22))
+                    .clip(RoundedCornerShape(corner))
                     .background(Color(0xFF27272A)),
                 contentAlignment = Alignment.Center
             ) {

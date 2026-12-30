@@ -26,7 +26,15 @@ data class LauncherPrefs(
     val gestureNotif: Boolean = true,
     val gestureDrawer: Boolean = true,
     val doubleTapLock: Boolean = false,
-    val defaultFavoritesSeeded: Boolean = false
+    val defaultFavoritesSeeded: Boolean = false,
+    val smartDock: Boolean = true,
+    val gradientClock: Boolean = true,
+    val clockStyle: String = "clean",
+    val iconShape: String = "rounded",
+    val focusMinutes: Int = 0,
+    val focusAllowed: Set<String> = emptySet(),
+    val lastUsed: Map<String, Long> = emptyMap(),
+    val recentApps: List<String> = emptyList()
 )
 
 class PreferencesManager(context: Context) {
@@ -52,7 +60,15 @@ class PreferencesManager(context: Context) {
             gestureNotif = prefs.getBoolean("gestureNotif", true),
             gestureDrawer = prefs.getBoolean("gestureDrawer", true),
             doubleTapLock = prefs.getBoolean("doubleTapLock", false),
-            defaultFavoritesSeeded = prefs.getBoolean("seeded", false)
+            defaultFavoritesSeeded = prefs.getBoolean("seeded", false),
+            smartDock = prefs.getBoolean("smartDock", true),
+            gradientClock = prefs.getBoolean("gradientClock", true),
+            clockStyle = prefs.getString("clockStyle", "clean") ?: "clean",
+            iconShape = prefs.getString("iconShape", "rounded") ?: "rounded",
+            focusMinutes = prefs.getInt("focusMinutes", 0),
+            focusAllowed = prefs.getStringSet("focusAllowed", emptySet()) ?: emptySet(),
+            lastUsed = parseLastUsed(prefs.getString("lastUsed", "") ?: ""),
+            recentApps = (prefs.getString("recentApps", "") ?: "").split(",").filter { it.isNotBlank() }
         )
     }
 
@@ -69,8 +85,39 @@ class PreferencesManager(context: Context) {
             .putBoolean("gestureDrawer", p.gestureDrawer)
             .putBoolean("doubleTapLock", p.doubleTapLock)
             .putBoolean("seeded", p.defaultFavoritesSeeded)
+            .putBoolean("smartDock", p.smartDock)
+            .putBoolean("gradientClock", p.gradientClock)
+            .putString("clockStyle", p.clockStyle)
+            .putString("iconShape", p.iconShape)
+            .putInt("focusMinutes", p.focusMinutes)
+            .putStringSet("focusAllowed", p.focusAllowed)
+            .putString("lastUsed", p.lastUsed.entries.joinToString(",") { "${it.key}=${it.value}" })
+            .putString("recentApps", p.recentApps.joinToString(","))
             .apply()
         _prefs.value = p
+    }
+
+    private fun parseLastUsed(raw: String): Map<String, Long> {
+        if (raw.isBlank()) return emptyMap()
+        return raw.split(",").mapNotNull { part ->
+            val kv = part.split("=")
+            if (kv.size == 2) kv[0] to (kv[1].toLongOrNull() ?: 0L) else null
+        }.toMap()
+    }
+
+    fun recordLaunch(key: String) {
+        val p = _prefs.value
+        val newLast = p.lastUsed + (key to System.currentTimeMillis())
+        val newRecent = (listOf(key) + p.recentApps.filter { it != key }).take(6)
+        save(p.copy(lastUsed = newLast, recentApps = newRecent))
+    }
+
+    fun setFocus(allowed: Set<String>, minutes: Int) {
+        save(_prefs.value.copy(focusAllowed = allowed, focusMinutes = minutes))
+    }
+
+    fun clearFocus() {
+        save(_prefs.value.copy(focusAllowed = emptySet(), focusMinutes = 0))
     }
 
     fun setFavorites(list: List<String>) =

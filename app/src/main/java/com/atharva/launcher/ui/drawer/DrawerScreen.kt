@@ -56,6 +56,7 @@ fun DrawerScreen(
     onToggleFavorite: (InstalledApp) -> Unit,
     onHideApp: (InstalledApp) -> Unit,
     onUnhideApp: (InstalledApp) -> Unit,
+    onLaunchRecord: (String) -> Unit = {},
     onClose: () -> Unit,
     focusSearch: Boolean = true
 ) {
@@ -154,7 +155,7 @@ fun DrawerScreen(
                         Column(
                             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                             modifier = Modifier.combinedClickable(
-                                onClick = { repository.launch(app) },
+                                onClick = { onLaunchRecord(app.key); repository.launch(app) },
                                 onLongClick = { menuApp = app }
                             )
                         ) {
@@ -221,7 +222,7 @@ private fun BoxWithFav(
     prefs: LauncherPrefs
 ) {
     androidx.compose.foundation.layout.Box {
-        AppIconView(app, repository, size = (56 * prefs.iconScale).dp)
+        AppIconView(app, repository, size = (56 * prefs.iconScale).dp, shapeName = prefs.iconShape)
         if (isFav) {
             Text(
                 text = "★",

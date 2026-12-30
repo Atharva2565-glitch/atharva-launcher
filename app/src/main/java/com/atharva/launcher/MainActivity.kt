@@ -74,6 +74,23 @@ private fun LauncherRoot(
     var query by remember { mutableStateOf("") }
     var showLockInfo by remember { mutableStateOf(false) }
     var firstLaunchPromptShown by remember { mutableStateOf(false) }
+    var focusEndsAt by remember { mutableStateOf(0L) }
+    var nowTick by remember { mutableStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowTick = System.currentTimeMillis()
+            kotlinx.coroutines.delay(1000)
+        }
+    }
+    LaunchedEffect(prefs.focusAllowed.isNotEmpty(), prefs.focusMinutes) {
+        focusEndsAt = if (prefs.focusAllowed.isNotEmpty() && prefs.focusMinutes > 0) {
+            System.currentTimeMillis() + prefs.focusMinutes * 60_000L
+        } else 0L
+    }
+    val focusActive = prefs.focusAllowed.isNotEmpty() && focusEndsAt > nowTick
+    val focusLeftMin = if (focusActive) ((focusEndsAt - nowTick + 59_999) / 60_000).toInt() else 0
+    val focusLabel = if (focusActive) "Only ${prefs.focusAllowed.size} app(s) allowed — tap End to stop" else ""
 
     LaunchedEffect(Unit) {
         val loaded = repo.loadLaunchableApps()
@@ -106,12 +123,22 @@ private fun LauncherRoot(
         }
     }
 
-    val visibleApps = remember(apps, prefs.hidden, query) {
+    val visibleApps = remember(apps, prefs.hidden, query, prefs.recentApps) {
         val q = query.trim().lowercase()
-        apps.filter { app ->
-            !prefs.hidden.contains(app.key) &&
-                (q.isBlank() || app.label.lowercase().contains(q) || app.packageName.lowercase().contains(q))
+        val base = if (focusActive) {
+            apps.filter { prefs.focusAllowed.contains(it.key) }
+        } else {
+            apps.filter { !prefs.hidden.contains(it.key) }
         }
+        val filtered = base.filter { app ->
+            q.isBlank() || app.label.lowercase().contains(q) || app.packageName.lowercase().contains(q)
+        }
+        if (q.isBlank() && !focusActive) {
+            val byKey = base.associateBy { it.key }
+            val recent = prefs.recentApps.mapNotNull { byKey[it] }
+            val rest = filtered.filter { it.key !in prefs.recentApps }
+            recent + rest
+        } else filtered
     }
 
     BackHandler(enabled = page != RootPage.Home) {
@@ -130,7 +157,7 @@ private fun LauncherRoot(
     ) {
         when (page) {
             RootPage.Home -> HomeScreen(
-                apps = apps,
+                apps = if (focusActive) apps.filter { prefs.focusAllowed.contains(it.key) } else apps,
                 prefs = prefs,
                 repository = repo,
                 accent = prefs.accent,
@@ -138,13 +165,17 @@ private fun LauncherRoot(
                 onOpenSettings = { page = RootPage.Settings },
                 onToggleFavorite = { prefsManager.toggleFavorite(it.key) },
                 onHideApp = { prefsManager.setHidden(it.key, true) },
+                onOpenNotifications = { LauncherActions.expandNotifications(context) },
                 onExpandNotifications = { LauncherActions.expandNotifications(context) },
                 onDoubleTap = {
                     if (!LauncherActions.lockScreen(context)) showLockInfo = true
                 },
                 onSearchTap = { page = RootPage.Drawer },
                 onSearchText = { query = it },
-                searchQuery = query
+                searchQuery = query,
+                onLaunchRecord = { key -> prefsManager.recordLaunch(key) },
+                focusInfo = if (focusActive) focusLeftMin to focusLabel else null,
+                onEndFocus = { prefsManager.clearFocus() }
             )
             RootPage.Drawer -> DrawerScreen(
                 visibleApps = visibleApps,
@@ -157,6 +188,7 @@ private fun LauncherRoot(
                 onToggleFavorite = { prefsManager.toggleFavorite(it.key) },
                 onHideApp = { prefsManager.setHidden(it.key, true) },
                 onUnhideApp = { prefsManager.setHidden(it.key, false) },
+                onLaunchRecord = { key -> prefsManager.recordLaunch(key) },
                 onClose = { page = RootPage.Home; query = "" }
             )
             RootPage.Settings -> SettingsScreen(
@@ -173,7 +205,9 @@ private fun LauncherRoot(
                         if (!started) LauncherActions.openDefaultHomeSettings(context)
                     }
                 },
-                onOpenLockInfo = { showLockInfo = true }
+                onOpenLockInfo = { showLockInfo = true },
+                onStartFocus = { allowed, minutes -> prefsManager.setFocus(allowed, minutes) },
+                onEndFocus = { prefsManager.clearFocus() }
             )
         }
 
