@@ -65,7 +65,7 @@ class PreferencesManager(context: Context) {
             defaultFavoritesSeeded = prefs.getBoolean("seeded", false),
             smartDock = prefs.getBoolean("smartDock", true),
             gradientClock = prefs.getBoolean("gradientClock", true),
-            clockStyle = prefs.getString("clockStyle", "clean") ?: "clean",
+            clockStyle = prefs.getString("clockStyle", "gravity") ?: "gravity",
             iconShape = prefs.getString("iconShape", "rounded") ?: "rounded",
             focusMinutes = prefs.getInt("focusMinutes", 0),
             focusAllowed = prefs.getStringSet("focusAllowed", emptySet()) ?: emptySet(),

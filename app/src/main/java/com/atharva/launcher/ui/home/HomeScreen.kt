@@ -380,7 +380,28 @@ fun HomeScreen(
                 Spacer(Modifier.height(14.dp))
             }
 
-            if (prefs.waveMode) {
+            if (prefs.waveMode && prefs.clockStyle == "gravity") {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    val gravityApps = remember(apps, favorites) {
+                        val pool = (favorites + apps.sortedByDescending { prefs.lastUsed[it.key] ?: 0L })
+                            .distinctBy { it.key }
+                        pool.take(36)
+                    }
+                    GravityPlayHome(
+                        apps = gravityApps,
+                        repository = repository,
+                        onLaunchRecord = onLaunchRecord,
+                        onLongPressApp = { menuApp = it }
+                    )
+                    Text(
+                        text = "Flick the icons. Tap to open.",
+                        color = Color.White.copy(alpha = 0.55f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)
+                    )
+                }
+            } else if (prefs.waveMode) {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     WaveList(
                         apps = apps,
@@ -488,7 +509,7 @@ fun HomeScreen(
             }
 
             // Wave actions bar (unique): notifications / drawer / settings in thumb zone
-            if (prefs.waveMode) {
+            if (prefs.waveMode || prefs.clockStyle == "gravity") {
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = Color.White.copy(alpha = 0.07f),
