@@ -380,7 +380,18 @@ fun HomeScreen(
                 Spacer(Modifier.height(14.dp))
             }
 
-            if (favorites.isEmpty()) {
+            if (prefs.waveMode) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    WaveList(
+                        apps = apps,
+                        prefs = prefs,
+                        repository = repository,
+                        accent = accent,
+                        onLaunchRecord = onLaunchRecord,
+                        onLongPress = { menuApp = it }
+                    )
+                }
+            } else if (favorites.isEmpty()) {
                 Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("No favorites yet", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Spacer(Modifier.height(6.dp))
@@ -474,6 +485,29 @@ fun HomeScreen(
                 TextButton(onClick = { buzz(); onOpenDrawer() }) {
                     Text("All apps ↑", color = accent.color, fontWeight = FontWeight.Bold)
                 }
+            }
+
+            // Wave actions bar (unique): notifications / drawer / settings in thumb zone
+            if (prefs.waveMode) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color.White.copy(alpha = 0.07f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("🔔", fontSize = 19.sp, modifier = Modifier.clickable { buzz(); onOpenNotifications() })
+                        Text("☰ Apps", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp,
+                            modifier = Modifier.clickable { buzz(); onOpenDrawer() })
+                        Text("⌕", color = accent.color, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clickable { buzz(); onSearchTap() })
+                        Text("⚙", fontSize = 18.sp, modifier = Modifier.clickable { buzz(); onOpenSettings() })
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
             }
 
             // Edge gesture hints (unique, discoverable)

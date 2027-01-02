@@ -34,7 +34,9 @@ data class LauncherPrefs(
     val focusMinutes: Int = 0,
     val focusAllowed: Set<String> = emptySet(),
     val lastUsed: Map<String, Long> = emptyMap(),
-    val recentApps: List<String> = emptyList()
+    val recentApps: List<String> = emptyList(),
+    val waveMode: Boolean = true,
+    val waveFolders: List<String> = emptyList()
 )
 
 class PreferencesManager(context: Context) {
@@ -68,7 +70,9 @@ class PreferencesManager(context: Context) {
             focusMinutes = prefs.getInt("focusMinutes", 0),
             focusAllowed = prefs.getStringSet("focusAllowed", emptySet()) ?: emptySet(),
             lastUsed = parseLastUsed(prefs.getString("lastUsed", "") ?: ""),
-            recentApps = (prefs.getString("recentApps", "") ?: "").split(",").filter { it.isNotBlank() }
+            recentApps = (prefs.getString("recentApps", "") ?: "").split(",").filter { it.isNotBlank() },
+            waveMode = prefs.getBoolean("waveMode", true),
+            waveFolders = deriveWaveFolders(prefs)
         )
     }
 
@@ -93,8 +97,21 @@ class PreferencesManager(context: Context) {
             .putStringSet("focusAllowed", p.focusAllowed)
             .putString("lastUsed", p.lastUsed.entries.joinToString(",") { "${it.key}=${it.value}" })
             .putString("recentApps", p.recentApps.joinToString(","))
+            .putBoolean("waveMode", p.waveMode)
             .apply()
         _prefs.value = p
+    }
+
+    private fun deriveWaveFolders(p: SharedPreferences): List<String> {
+        // Derive wave folders from favorites: favorites minus seeded defaults are
+        // treated as user folders. Stored as pkg keys for stability.
+        val favs = p.getStringSet("favorites", emptySet()) ?: emptySet()
+        val defaults = setOf(
+            "com.android.settings", "com.google.android.apps.messaging",
+            "com.android.chrome", "com.google.android.youtube", "com.whatsapp",
+            "com.google.android.gm", "com.android.camera2", "com.google.android.apps.photos"
+        )
+        return favs.filter { key -> defaults.none { key.startsWith(it) } }
     }
 
     private fun parseLastUsed(raw: String): Map<String, Long> {
